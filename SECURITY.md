@@ -50,7 +50,7 @@ issues if they are bugs at all.
 
 **The adversary is the program in the session**: an agent running commands,
 a model following instructions injected into what it reads, or an untrusted
-binary it executes (ADR 0002, ADR 0003). The person running `island`, the
+binary it executes. The person running `island`, the
 definition they wrote, the image they built, the host and its engines are
 trusted.
 
@@ -62,8 +62,7 @@ On every isolation:
   (unless `cwd` is `ro` or `none`) and the mounts marked `"rw": true`. Every
   other mount is read-only, and a read-only mount inside a read-write one
   stays read-only. `run` refuses to start from `/` or your home directory.
-  (README, *How the boundary works*; `skill/SKILL.md`, *Mount modes*;
-  ADR 0004.)
+  (README, *How the boundary works*; `skill/SKILL.md`, *Mount modes*.)
 - **Read what isn't given to it.** Under `container` and `vm` the session
   sees its image and its mounts, nothing else of the host's filesystem
   (README). Under `seatbelt` there is no image: see *Isolation levels*.
@@ -72,13 +71,12 @@ On every isolation:
   route is a forwarder on that network that dials the one upstream resolved
   on the host for it. Nothing else connects: not the internet by address or
   by name, and not a route's real address with the forwarder bypassed
-  (ADR 0002; README, *How the boundary works*). Seatbelt's equivalent is a
-  localhost proxy (ADR 0004).
+  (README, *How the boundary works*). Seatbelt's equivalent is a
+  localhost proxy.
 - **Receive environment it wasn't given.** Nothing from the host
   environment reaches a session unless `env` sets it or `passEnv` names it.
   The one fixed exception is seatbelt's base: `PATH`, `HOME`, `USER`,
-  `TERM`, `LANG`, `SHELL`, its own `TMPDIR` and its proxy variables
-  (ADR 0007).
+  `TERM`, `LANG`, `SHELL`, its own `TMPDIR` and its proxy variables.
 - **Read an http route's secret.** The forwarder reads the secret on the
   host and sets the header itself; `run` refuses a session that could read
   the secret's file or the http state dir through a mount, the working
@@ -86,8 +84,8 @@ On every isolation:
   in the session's env, its image's config and history, and the forwarder's
   configuration; under seatbelt, it checks that the session can't read the
   secret's file or the `island` process's memory. Each route host's CA key never leaves the host. The session
-  can read the CA certificate, which only lets it verify the forwarder
-  (ADR 0008). Not yet run on a real island: see *Known limits*.
+  can read the CA certificate, which only lets it verify the forwarder.
+  Not yet run on a real island: see *Known limits*.
 
 `island check` proves the network part from inside the island's network:
 each route must connect end to end, and each control must fail. Its files
@@ -95,7 +93,7 @@ section plants a git hook, a `core.fsmonitor` and a renamed git directory
 from inside a session, and each must be blocked or flagged (README,
 *How the boundary works*). A machine that can't run the isolation a
 definition resolves to refuses, rather than falling back to a weaker one
-nobody chose (README, *Isolation*; ADR 0010).
+nobody chose (README, *Isolation*).
 
 ### Isolation levels
 
@@ -107,7 +105,7 @@ and so what a kernel or sandbox bug would get through.
   is in the `docker` group. On a Mac every container shares Docker Desktop's
   one Linux VM, which has `/Users` shared into it. The network and mount
   boundary doesn't depend on the kernel, so a program that uses the system
-  as intended is contained; a kernel exploit isn't (ADR 0003). `run` and
+  as intended is contained; a kernel exploit isn't. `run` and
   `shell` warn on stderr for every `container` session.
 - **`vm` on Linux**: docker with the `krun` runtime (crun built with
   libkrun), a KVM micro-VM per session with its own kernel. Its VMM runs
@@ -117,7 +115,7 @@ and so what a kernel or sandbox bug would get through.
   beyond a shared directory; the VMM running in the container's mount
   namespace is the isolation libkrun's docs ask for. `check` fails if the
   guest's `uname -r` equals the host's, so a runtime that quietly fell back
-  to runc can't pass (ADR 0003).
+  to runc can't pass.
 - **`vm` on macOS**: Apple's `container`, one VM per session. Its internal
   network has no route to the internet or other hosts, but it delivers to
   every address of the Mac except loopback. So island's init loads an
@@ -126,11 +124,11 @@ and so what a kernel or sandbox bug would get through.
   set and no-new-privs. A seccomp filter refuses `AF_VSOCK` sockets, which
   nftables can't see, and `io_uring_setup`, which could open sockets around
   that rule. `check` proves the drop, that three tamper attempts fail with
-  `EPERM`, and that each Mac address is blocked (ADR 0003).
+  `EPERM`, and that each Mac address is blocked.
 - **`seatbelt`** (macOS only): a native process under a `sandbox-exec`
   profile. No image, no VM, no mount namespace: it runs as your user on the
   Mac's own kernel, with the Mac's own programs. The profile is
-  allow-default with denies (ADR 0004):
+  allow-default with denies:
   - network: everything denied, binding included, except the session's
     localhost proxy, which connects only to routes. DNS goes only through
     the proxy (`internal/seatbelt/profile.go`);
@@ -149,7 +147,7 @@ and so what a kernel or sandbox bug would get through.
   definition, through `"isolations"` (`skill/SKILL.md`). `check` also probes
   reads of `~/.ssh` and writes outside the allowed paths, and runs each
   control outside the island too: a control that fails there as well counts
-  as a failure (ADR 0004).
+  as a failure.
 
 ### After a session
 
@@ -160,7 +158,7 @@ compare when it ends. New or changed git hooks and command-running git
 config in any git-shaped directory, and files such as `.envrc`, justfiles,
 makefiles, `package.json` scripts and editor and agent config directories,
 are printed, and the exit status becomes 3 if the session exited 0. The
-audit reports; it doesn't undo (ADR 0006; `skill/SKILL.md`, *The session
+audit reports; it doesn't undo (`skill/SKILL.md`, *The session
 audit*, has the full list).
 
 ## Out of scope
@@ -171,9 +169,9 @@ can do one of them is not a vulnerability.
 - **Whatever the routes allow.** A session can make a routed service do
   whatever that service's API allows. A route whose upstream can fetch
   arbitrary URLs is a way out of the boundary; mark it `"fetches": true` and
-  `check` warns about it every time (README, *What it does not stop*;
-  ADR 0007). An http route's credential can't be read, but it can be spent:
-  anything the session sends that route goes out with the key (ADR 0008).
+  `check` warns about it every time (README, *What it does not stop*). An
+  http route's credential can't be read, but it can be spent: anything the
+  session sends that route goes out with the key.
 - **Whatever you mount.** A session can read anything mounted and write
   anything mounted read-write, including config a host program loads later
   (never mount a directory a host program loads code from read-write). It
@@ -191,7 +189,7 @@ can do one of them is not a vulnerability.
 - **Resources.** `memory` and `cpus` are limits you set; island doesn't
   otherwise bound what a session uses. Under `vm` on Linux, a definition
   without `memory` gives the guest crun's default RAM and the container no
-  limit (`skill/SKILL.md`, ADR 0015).
+  limit (`skill/SKILL.md`).
 - **Sessions started by hand** from `island args` output. They get the same
   flags, but no audit and no protection of their forwarders while they start
   (README, *When a route's address changes*).
@@ -204,18 +202,21 @@ Weak spots the design accepts, or claims not yet proven on a real island.
   exploit could flush it and reach the Mac's services; there is still no
   route to the internet. vsock exposure was assessed from Apple's source,
   not by probing. The guest kernel archive is checked against a SHA-256
-  compiled into island, a pinned hash rather than a signature, and the
-  `vminit` image is pulled by tag (ADR 0003).
+  compiled into Apple's `container` CLI, a pinned hash rather than a
+  signature, and the `vminit` image is pulled by tag.
 - **The secret warnings are name matches.** `check` warns about mounted
   files and env names that look like secrets; a key named `prod.pem` passes
-  silently (ADR 0007).
+  silently.
 - **The audit has gaps.** It can't see what a host tool reaches only
   indirectly (an `.envrc` that sources a script), agent instruction files,
   a seatbelt process that detaches and outlives its session, or the time
-  between the session ending and you reading its findings (ADR 0006;
-  `skill/SKILL.md`).
+  between the session ending and you reading its findings
+  (`skill/SKILL.md`).
 - **http routes have never run on a real island.** They are unit-tested
   only: no forwarder has run in a container and no `check` has passed with
-  one (ADR 0008). On macOS `vm` they are refused.
+  one. On macOS `vm` they are refused.
 - **Not every isolation and platform has been run live** since the latest
   changes. The README's *Status* section says which have.
+
+The reasoning behind each control, and what was tried before it, is in
+the design records in [`docs/adr/`](docs/adr/).
