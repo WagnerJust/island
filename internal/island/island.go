@@ -12,13 +12,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/user"
 	"path/filepath"
 	"runtime"
-	"sort"
-	"strconv"
 	"strings"
-	"text/template"
 )
 
 // ConfigFile is the name of an island's definition inside its directory.
@@ -399,146 +395,6 @@ func List() ([]string, error) {
 		}
 	}
 	return names, nil
-}
-
-// TemplateVars are substituted into every template file. They exist so the
-// image can carry a user whose uid and home match the host's: files the agent
-// writes in a mounted repo are then owned by you, and absolute paths under
-// your home mean the same thing on both sides.
-//
-// Dir is the island's own directory, for files that must sit at the same path
-// inside and out, like an agent's config dir.
-type TemplateVars struct {
-	Name, User, Home, UID, GID, Dir string
-}
-
-// SymlinkSuffix marks a template file that becomes a symlink: its rendered
-// content, trimmed, is the target, and the link is named without the suffix.
-// Embedded file systems can't hold real symlinks.
-const SymlinkSuffix = ".symlink"
-
-// SetupFile is a template's note on what only the user can fill in before the
-// first run, such as a model endpoint. `new` prints it; it stays in the
-// island directory.
-const SetupFile = "SETUP.md"
-
-// Setup is the island directory's SETUP.md, trimmed, or "" without one.
-func Setup(dir string) string {
-	b, err := os.ReadFile(filepath.Join(dir, SetupFile))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(b))
-}
-
-// Templates lists the template names in fsys, which holds templates/<name>/.
-func Templates(fsys fs.FS) ([]string, error) {
-	entries, err := fs.ReadDir(fsys, "templates")
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		if e.IsDir() {
-			names = append(names, e.Name())
-		}
-	}
-	sort.Strings(names)
-	return names, nil
-}
-
-// TemplateDescription reads a template's description from its island.json.
-func TemplateDescription(fsys fs.FS, name string) string {
-	b, err := fs.ReadFile(fsys, filepath.ToSlash(filepath.Join("templates", name, ConfigFile)))
-	if err != nil {
-		return ""
-	}
-	var c struct {
-		Description string `json:"description"`
-	}
-	_ = json.Unmarshal(b, &c)
-	return c.Description
-}
-
-// New writes template tmpl from fsys into the directory for ref, rendered
-// for this machine. It refuses to touch an existing directory: an island is
-// hand-edited after creation, and regenerating one over itself would
-// silently discard those edits.
-func New(fsys fs.FS, ref, tmpl string) (string, error) { return NewFor(fsys, ref, tmpl, nil) }
-
-// NewFor is New rendered for target: its user, home, uid and gid, and Dir
-// as the island's directory there, with the target stored as target.json.
-// The directory itself is still made here, under ref. A nil target is New.
-func NewFor(fsys fs.FS, ref, tmpl string, target *Target) (string, error) {
-	dir, err := Resolve(ref)
-	if err != nil {
-		return "", err
-	}
-	if !validName(filepath.Base(dir)) {
-		return "", fmt.Errorf("island directory name %q must be lowercase letters, digits, - and _", filepath.Base(dir))
-	}
-	if _, err := os.Stat(dir); err == nil {
-		return "", fmt.Errorf("%s already exists", dir)
-	}
-	src := "templates/" + tmpl
-	if _, err := fs.Stat(fsys, src); err != nil {
-		names, _ := Templates(fsys)
-		return "", fmt.Errorf("no template %q (have: %s)", tmpl, strings.Join(names, ", "))
-	}
-	var vars TemplateVars
-	if target != nil {
-		if err := target.Validate(); err != nil {
-			return "", err
-		}
-		vars = TemplateVars{Name: filepath.Base(dir), User: target.User, Home: target.Home,
-			UID: strconv.Itoa(target.UID), GID: strconv.Itoa(target.GID), Dir: target.Dir(filepath.Base(dir))}
-	} else {
-		u, err := user.Current()
-		if err != nil {
-			return "", err
-		}
-		vars = TemplateVars{Name: filepath.Base(dir), User: u.Username, Home: u.HomeDir, UID: u.Uid, GID: u.Gid, Dir: dir}
-	}
-
-	err = fs.WalkDir(fsys, src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel := strings.TrimPrefix(strings.TrimPrefix(p, src), "/")
-		out := filepath.Join(dir, filepath.FromSlash(rel))
-		if d.IsDir() {
-			return os.MkdirAll(out, 0o755)
-		}
-		raw, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return err
-		}
-		t, err := template.New(rel).Option("missingkey=error").Parse(string(raw))
-		if err != nil {
-			return fmt.Errorf("template %s: %w", p, err)
-		}
-		if strings.HasSuffix(out, SymlinkSuffix) {
-			var target strings.Builder
-			if err := t.Execute(&target, vars); err != nil {
-				return err
-			}
-			return os.Symlink(strings.TrimSpace(target.String()), strings.TrimSuffix(out, SymlinkSuffix))
-		}
-		f, err := os.Create(out)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		return t.Execute(f, vars)
-	})
-	if err == nil && target != nil {
-		err = writeTarget(dir, *target)
-	}
-	if err != nil {
-		os.RemoveAll(dir)
-		return "", err
-	}
-	return dir, nil
 }
 
 // UnmountedLinks finds symlinks inside directory mounts, up to two levels

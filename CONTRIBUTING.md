@@ -32,6 +32,29 @@ repeating them.
   it changes and why.
 - The diff has no stray formatting churn in untouched lines.
 
+## Adding a built-in template
+
+Most templates belong in a user's own templates directory, not in this repo:
+`~/.config/island-templates/<name>/` works exactly like a built-in (README,
+*Writing your own template*). A built-in is for a starting point most users
+of island want.
+
+- It lives in `templates/<name>/` and is embedded in the binary, so rebuild
+  (`just build` or `just install`) to see a change. `island.json`'s
+  `"description"` is the line `island templates` prints.
+- Dockerfiles share blocks between `# [shared:NAME]` and `# [/shared:NAME]`
+  (packages, user, session, the PI install). Copy the blocks yours needs
+  verbatim, and list the template under each in `sharedBlocks` in
+  `internal/island/templates_test.go`. `TestTemplateSharedBlocks` fails when
+  a block differs between templates, and `TestTemplateNames` when a template
+  isn't listed.
+- `pi-iot` is the union of `pi` and `iot`: a change to `pi`'s agent dir or
+  `SETUP.md` goes into `pi-iot` too (`TestPiFilesShared`).
+- Nothing personal: no machine, network, path or tool of one person.
+  `TestTemplatesArePersonalFree` checks `templates/` against the
+  maintainer's gitignored list.
+- Add its row to the templates tables in `README.md` and `skill/SKILL.md`.
+
 ## Review
 
 - Reviewers read for correctness, scope, and fit with the conventions above.

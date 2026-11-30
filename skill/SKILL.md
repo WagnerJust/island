@@ -33,22 +33,28 @@ slash). It holds:
 
 ```sh
 island doctor                       # on a new machine: which isolations can run, what is missing
-island templates                    # what's built in
-island new <name> --from pi         # or --from base
+island templates                    # built-in and your own
+island new <name> --from pi         # or base, a template of yours, or a path
 # edit ~/.config/island/<name>/island.json and Dockerfile
 island build <name>
 island check <name>                 # must pass before you hand it to the user
 cd <project> && island run <name>
 ```
 
-Templates are rendered once at `new`. `{{.User}}`, `{{.Home}}`, `{{.UID}}` and
-`{{.GID}}` are filled in so the image's user matches the host user,
-`{{.Name}}` is the island's name, and `{{.Dir}}` is its own directory. A template file named `X.symlink`
-becomes a symlink `X` whose target is the file's rendered content. After that
-the directory is plain files: edit it, don't re-run `new` over it. `new` refuses
-to overwrite.
+Templates, built-in or the user's own, are rendered once at `new` with
+`text/template`. `{{.User}}`, `{{.Home}}`, `{{.UID}}` and `{{.GID}}` are filled
+in so the image's user matches the host user (with `--for`, the target's),
+`{{.Name}}` is the island's name, and `{{.Dir}}` is its own directory. Any other
+field is an error (`missingkey=error`); a literal `{{` is written `{{"{{"}}`. A
+template file named `X.symlink` becomes a symlink `X` whose target is the
+file's rendered content. After that the directory is plain files: edit it,
+don't re-run `new` over it. `new` refuses to overwrite, and on any error
+removes what it created (the island directory and parents it made), nothing
+else.
 
 ## Templates
+
+Built in (the user's own are under *Your own templates*, below):
 
 | template | what it is | edit after `new` |
 |---|---|---|
@@ -109,6 +115,64 @@ pinned commits); `pi-iot` is the union of `pi` and `iot`. When changing a
 built-in template, change a shared block in every template that has it:
 `internal/island/templates_test.go` fails otherwise, and also fails on
 anything personal in `templates/`.
+
+### Your own templates
+
+A template is a directory laid out like `templates/<name>/`: `island.json`
+(required; its `"description"` is what `island templates` shows), usually a
+`Dockerfile` (a borrower's template has none), an optional `SETUP.md`, and
+anything else the image or mounts need. A user's template renders by the same
+code as a built-in, with the same fields. Use one when the user wants another
+agent or harness than PI, or tools they always want baked in, rather than
+editing a built-in after every `new`.
+
+- **Where.** `$ISLAND_TEMPLATES/<name>/` if set, else
+  `~/.config/island-templates/<name>/` (a sibling of the island root, never
+  inside it). Each subdirectory with an `island.json` is a template named after
+  the directory, which may itself be a symlink (to a repo). The name must be
+  a valid island name (lowercase letters, digits, `-`, `_`): others are left
+  out of the listing and refused by name. A directory there without
+  `island.json` is an error, never a fall-through to the built-in of that
+  name. A missing templates directory is not an error. `$ISLAND_TEMPLATES`
+  that is the island root, is inside it or contains it is refused.
+- **`--from X`** (also with `--for`): X is a **path** when it is `.` or
+  contains `/` (`./mine`, `/abs/dir`, `~/t/agent` after the shell expands it),
+  the same rule as island refs; that directory is the template. Otherwise X is
+  a **name**: the user's templates first, then the built-ins. A path with no
+  `island.json` is refused before anything is written; an unknown name's error
+  lists both sets.
+- **Shadowing.** A user template with a built-in's name (`pi`) is used instead
+  of it. Allowed; `island templates` marks it and `new` says so.
+- **What rendering a user template holds to.** The island directory is the
+  build context and is read by `check` and sessions:
+  - writes stay inside the island directory; `X.symlink` links are made
+    last, after every other file, so nothing is written through one;
+  - a symlink inside the template (file or directory) is refused, naming it,
+    not copied or followed: a link to `~/.ssh` would copy keys in. Use
+    `X.symlink`;
+  - a file with more than one hard link is refused (copy it in), as is
+    anything not a regular file or directory;
+  - permission bits are kept, masked to `0755` (`0600` stays `0600`);
+    directories keep theirs plus owner `rwx`. Built-ins get 0666 files and
+    0755 directories, before the umask;
+  - `.git` (directory or file, any depth) is skipped; nothing else is;
+  - on a case-insensitive file system, a name differing only in case from
+    another entry is refused.
+- **`island templates`** prints one line per template, sorted by name: two
+  spaces, the name padded, the description, two spaces, then the source last
+  (`built-in`, or the template's directory with `~` for `$HOME`). A user
+  template's description is rendered with this machine's fields. A shadowing
+  pair is listed yours first, the order `new` looks them up in; the
+  descriptions start `(shadows the built-in)` and `(shadowed by yours)`.
+- **`new`** prints `created DIR from template X`, X the built-in's name or the
+  user template's directory, plus `(yours; shadows the built-in NAME)` when it
+  does. It refuses an island directory inside the template.
+- **`install NAME`** resolves NAME the same way (user first). `install DIR`
+  still copies a ready island directory with rsync, unrendered: for a template
+  at a path, `new NAME --from DIR` and then `install NAME`.
+
+A template is trusted input, like a Dockerfile the user wrote. Read one from
+someone else before building it.
 
 ## island.json
 
@@ -399,8 +463,9 @@ when no definition by that name loads. That is a warning and leaves the exit
 status alone. `island ps` adds a note per engine when such forwarders are
 running.
 
-`install` renders a template (only if the island doesn't exist yet) or
-copies a directory with `rsync -a` (no `--delete`), then builds and checks it.
+`install` renders a template (by name: the user's own first, then the
+built-ins; only if the island doesn't exist yet) or copies a ready island
+directory with `rsync -a` (no `--delete`), then builds and checks it.
 
 **Which build is this.** `island version` shows `source`, a digest of the
 code the binary was built from, the same for every OS and arch, so two

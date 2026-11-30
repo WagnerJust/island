@@ -43,6 +43,9 @@ func TestMain(m *testing.M) {
 	if mode := os.Getenv("ISLAND_TEST_HELPER"); mode != "" {
 		os.Exit(testHelper(mode))
 	}
+	// Built-in names must mean the built-ins here, whatever templates the
+	// machine running the tests keeps in ~/.config/island-templates.
+	os.Setenv("ISLAND_TEMPLATES", filepath.Join(os.TempDir(), fmt.Sprintf("island-test-no-templates-%d", os.Getpid())))
 	os.Exit(m.Run())
 }
 

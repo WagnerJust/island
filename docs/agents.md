@@ -20,9 +20,12 @@ Applies to all work in this repo.
 
 - Go 1.26, stdlib only. Single binary is the point; a dependency needs a reason
   in an ADR.
-- Templates live in `templates/<name>/` and are embedded. They are rendered
-  once at `island new` with `text/template`, with fields `.User`, `.Home`,
-  `.UID`, `.GID`, `.Name` and `.Dir`, so a literal double brace in a template file
+- Built-in templates live in `templates/<name>/` and are embedded. A user's
+  own live in `$ISLAND_TEMPLATES/<name>/` (default
+  `~/.config/island-templates/`), or at any path given to `--from`. Both kinds
+  go through one rendering path, not a copy of it: rendered once at
+  `island new` with `text/template`, with fields `.User`, `.Home`, `.UID`,
+  `.GID`, `.Name` and `.Dir`, so a literal double brace in a template file
   must be escaped. There is no `.Cwd`: the session's working directory is
   `${cwd}` in `island.json`, expanded at session start (ADR 0012).
 - A session's env and mounts come from `SessionEnv` and `SessionMounts`,
@@ -43,5 +46,8 @@ Applies to all work in this repo.
   upstreams are resolved on the host at `up` time.
 - Never let docker create a missing mount source. It makes an empty root-owned
   directory on the host; `ResolveMounts` errors instead.
+- Never let rendering a template write outside the island directory or
+  through a link. Writes go through an `os.Root` on it, and `X.symlink` links
+  are made after every other file.
 - Never recreate a forwarder that is already correct. Running sessions share
   it, and recreating it cuts their connections.

@@ -40,8 +40,10 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `island — run a command where it can write only what you mount and reach only the hosts you name
 
 Usage:
-  island new <name> [--from <template>] [--for FILE]
+  island new <name> [--from <template|dir>] [--for FILE]
                                            scaffold an island (default template: base);
+                                           a name is looked up in your templates, then the
+                                           built-ins; a path (./x, /x) is the template itself;
                                            --for renders it for the machine FILE describes,
                                            to build and export here and run there
   island machine                           print this machine as JSON, for new --for
@@ -50,7 +52,8 @@ Usage:
   island export <name> [-o FILE]           write a built island, images included, to one file
   island import <file> [--images-only]     load an export on the machine it was made for:
                                            same architecture, uid, gid and home path
-  island templates                         list built-in templates
+  island templates                         list your templates and the built-in ones; yours
+                                           are in $ISLAND_TEMPLATES, else ~/.config/island-templates
   island list                              list islands under $ISLAND_HOME, and the
                                            image each one shares with another
   island build <name> [docker build args]  build the image; one with no Dockerfile runs
@@ -123,14 +126,10 @@ func run(args []string) error {
 		}
 		return printJSON(t)
 	case "templates":
-		names, err := island.Templates(root.TemplatesFS)
-		if err != nil {
-			return err
+		if len(rest) > 0 {
+			return fmt.Errorf("templates takes no arguments")
 		}
-		for _, n := range names {
-			fmt.Printf("  %-8s %s\n", n, island.TemplateDescription(root.TemplatesFS, n))
-		}
-		return nil
+		return runTemplates(os.Stdout)
 	case island.RefreshCommand: // undocumented: a session's route refresher
 		return island.RefreshMain(rest)
 	case "new":
@@ -358,11 +357,15 @@ func runNew(args []string) error {
 		}
 		target = t
 	}
-	dir, err := island.NewFor(root.TemplatesFS, name, tmpl, target)
+	t, err := island.ResolveTemplate(root.TemplatesFS, tmpl)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("created %s from template %s\n\n", dir, tmpl)
+	dir, err := island.NewFrom(t, name, target)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("created %s from template %s%s\n\n", dir, t.Label(), shadowNote(t))
 	if setup := island.Setup(dir); setup != "" {
 		fmt.Printf("%s\n\n", setup)
 	}

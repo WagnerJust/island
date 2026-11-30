@@ -1,8 +1,8 @@
 package main
 
 import (
+	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +13,9 @@ import (
 )
 
 // installSource reads install's first argument: a directory if it contains
-// a slash or is ".", else a template or an installed island's name.
+// a slash or is ".", else an installed island's name or a template's, looked
+// up as `new --from` does (yours, then the built-ins). A directory is a ready
+// island, copied as it is, not a template.
 func installSource(f flags) (src, name string, isDir bool, err error) {
 	src = f.pos[0]
 	isDir = src == "." || strings.ContainsRune(src, '/')
@@ -71,13 +73,18 @@ func runInstall(f flags) error {
 	case isDir, present:
 		fmt.Printf("%s present; building and checking it\n", dst)
 	default:
-		if _, err := fs.Stat(root.TemplatesFS, "templates/"+src); err != nil {
-			return fmt.Errorf("install: %q is neither a template nor an installed island (templates: island templates)", src)
+		t, err := island.ResolveTemplate(root.TemplatesFS, src)
+		var unknown *island.UnknownTemplateError
+		if errors.As(err, &unknown) {
+			return fmt.Errorf("install: %q is neither an installed island nor a template (%s)", src, unknown.Have())
 		}
-		if _, err := island.New(root.TemplatesFS, name, src); err != nil {
+		if err != nil {
+			return fmt.Errorf("install: %w", err)
+		}
+		if _, err := island.NewFrom(t, name, nil); err != nil {
 			return err
 		}
-		fmt.Printf("rendered template %s into %s\n", src, dst)
+		fmt.Printf("rendered template %s%s into %s\n", t.Label(), shadowNote(t), dst)
 		if setup := island.Setup(dst); setup != "" {
 			fmt.Printf("\n%s\n\n", setup)
 		}

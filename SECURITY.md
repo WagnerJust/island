@@ -180,7 +180,8 @@ can do one of them is not a vulnerability.
   can wreck the project it runs in: commit before a session (README).
 - **What you build.** Your `Dockerfile`, a template you write or edit,
   tools you add with `island add`, and `island.json` itself are trusted
-  input. Building fetches what the Dockerfile downloads, from the internet;
+  input. A template, your own or one you were given, is code you choose to
+  build, the same as a Dockerfile you write. Building fetches what the Dockerfile downloads, from the internet;
   the boundary applies to sessions and `check`, not to builds (README,
   *Moving a built island*).
 - **The engines and kernels.** Bugs in docker, runc, crun and libkrun,

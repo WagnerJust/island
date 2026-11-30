@@ -326,7 +326,7 @@ computes it from a tree with `shasum` alone, to check a binary against.
 ## Your first island
 
 ```sh
-island templates                 # base, iot, pi, pi-iot
+island templates                 # base, iot, pi, pi-iot, and any of your own
 island new mybox --from base     # writes ~/.config/island/mybox/
 $EDITOR ~/.config/island/mybox/island.json ~/.config/island/mybox/Dockerfile
 island build mybox
@@ -365,6 +365,10 @@ had the whole VM killed by the host's OOM killer. `check` proves
 the guest got its RAM.
 
 ### Templates
+
+Four templates are built in. For another agent, or tools you always want
+in the image, write your own: [Writing your own
+template](#writing-your-own-template), below.
 
 | Template | What you get | What to edit after `new` |
 |---|---|---|
@@ -436,6 +440,155 @@ plain comments.
 A template is copied once, at `new`. Later changes to the template don't reach
 islands made from it; to pick one up, copy the change in by hand, or move
 the old directory aside and `new` again.
+
+### Writing your own template
+
+A template of yours works like a built-in one: `new` renders it the same
+way, and `island templates` lists it beside them.
+
+**What one is.** A directory laid out like an island:
+
+- `island.json`, required. Its `"description"` is the line `island
+  templates` shows, rendered with this machine's fields.
+- `Dockerfile`, usually. A template for a borrower, whose `image` names
+  another island's, has none.
+- `SETUP.md`, optional. `new` prints it, and it stays in the island
+  directory: the place for what to edit before the first run.
+- Anything else the image or the mounts need: agent config, scripts, files
+  the Dockerfile copies in.
+
+**How it is rendered.** `new` copies every file once, through Go's
+`text/template`, with these fields:
+
+| Field | Is |
+|---|---|
+| `{{.User}}`, `{{.Home}}`, `{{.UID}}`, `{{.GID}}` | your user on this machine (with `--for`, the target's), so the image's user can be you |
+| `{{.Name}}` | the new island's name |
+| `{{.Dir}}` | the island's directory (with `--for`, its directory on the target) |
+
+Any other field is an error, so a typo stops `new` rather than rendering as
+nothing. A literal `{{` must be written `{{"{{"}}`; a `}}` on its own is
+plain text. A file named `X.symlink` becomes a symlink `X` whose target is
+the file's rendered content.
+
+**What `new` refuses and keeps.** The template is copied into the island
+directory, which is the image's build context and is read by `check` and
+by sessions. So:
+
+- `new` writes only inside the island directory. `X.symlink` links are made
+  last, after every other file, so nothing is ever written through one.
+- A real symlink inside the template, to a file or a directory, is refused,
+  and `new` names it. It is not copied or followed: a link to `~/.ssh` would
+  copy your keys in. Write `X.symlink` instead. The template directory itself
+  may be a symlink, to a repo say.
+- A file with more than one hard link is refused for the same reason: copy
+  it in instead. Any other file that isn't a regular file is refused too.
+- A file keeps its permission bits, less group and other write: `0600`
+  stays `0600`, a `0777` script becomes `0755`. A directory keeps its bits,
+  with owner `rwx` added.
+- `.git`, a directory or a file, at any depth, is skipped, so a template can
+  live in git. Nothing else is skipped.
+- On a file system that ignores case, as a Mac's does by default, two names
+  that differ only in case are one name, and `new` refuses the second.
+- When anything fails, `new` removes what it created: the island directory
+  and any parent directories it made. Nothing that was there before is
+  touched.
+
+**Where to keep them.** In `~/.config/island-templates/`, or in
+`$ISLAND_TEMPLATES` when that is set. Each subdirectory holding an
+`island.json` is a template, named after the directory. Names follow the
+rule for island names: lowercase letters, digits, `-` and `_`. A directory
+named otherwise is left out of `island templates`, and `new` says why it
+won't use it. A directory there with no `island.json` is an error, even
+when a built-in has its name. Templates and islands are kept apart:
+`$ISLAND_TEMPLATES` can't be the island root (`~/.config/island`, or
+`$ISLAND_HOME`), be inside it, or contain it.
+
+`--from` takes a name or a path:
+
+- A name, such as `--from agent`, is looked up in your templates first,
+  then among the built-in ones. So a template of yours named `pi` is used
+  instead of the built-in `pi`; `island templates` and `new` both say so.
+- `.`, or anything with a `/` in it, is a path: `--from ./agent`, `--from
+  ~/src/templates/agent`. That directory is the template, wherever it is.
+
+`island install NAME` looks a name up the same way. `island install DIR`
+keeps its meaning: DIR is a ready island directory, copied as it is, not a
+template. For a template kept outside your templates directory, run `island
+new NAME --from DIR`, then `island install NAME` builds and checks it.
+
+**An example: an agent CLI from npm.** A coding agent published as an npm
+package, which calls its vendor's API over https. Replace
+`@vendor/agent-cli`, `agent` and `api.vendor.example` with your agent's
+package, command and API host.
+
+`~/.config/island-templates/agent/island.json`:
+
+```json
+{
+  "description": "An agent CLI from npm. Reaches its vendor's API and nothing else.",
+  "command": ["agent"],
+  "passEnv": ["TERM", "COLORTERM", "AGENT_API_KEY"],
+  "routes": [{"host": "api.vendor.example", "port": 443}],
+  "memory": "4g",
+  "cpus": "2"
+}
+```
+
+`~/.config/island-templates/agent/Dockerfile`:
+
+```dockerfile
+# Island "{{.Name}}": an agent CLI from npm.
+FROM node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG AGENT_VERSION=1.2.3
+RUN npm install -g @vendor/agent-cli@${AGENT_VERSION} && npm cache clean --force
+
+# A user matching yours, so what the agent writes in the project is owned
+# by you. The node image's own uid-1000 user is removed first.
+RUN old="$(getent passwd {{.UID}} | cut -d: -f1)"; \
+    if [ -n "$old" ]; then userdel -r "$old" 2>/dev/null || true; fi; \
+    mkdir -p "$(dirname "{{.Home}}")" \
+    && (getent group {{.GID}} >/dev/null || groupadd -g {{.GID}} {{.User}}) \
+    && useradd -u {{.UID}} -g {{.GID}} -d "{{.Home}}" -m -s /bin/bash {{.User}}
+USER {{.UID}}:{{.GID}}
+ENV HOME={{.Home}}
+WORKDIR {{.Home}}
+```
+
+The user lines are the built-in templates' own. Pin the base image by
+digest, as they do (`docker buildx imagetools inspect node:22-trixie-slim`
+prints it), and the agent by version.
+
+The route is a plain one: the agent's TLS goes through to the API
+unchanged, and still verifies. The key comes from your shell through
+`passEnv`, so the session can read it, and `check` warns about it every
+time. To keep the key out of the session, make the route an http route
+([HTTP routes](#http-routes-a-secret-the-session-never-holds), below):
+the forwarder adds the key, and Node trusts the forwarder's certificate
+through `NODE_EXTRA_CA_CERTS`. Give the agent a dummy key in `env` if it
+insists on one.
+
+Anything else the agent tries to reach, such as an update check or
+telemetry, fails. If it won't start without one, turn that off with the
+agent's own setting, or add a route for it. What it writes under its home
+in the image is gone when the session ends; to keep its settings, mount a
+directory from the island directory, as `pi` does with `agent/`.
+
+Then:
+
+```sh
+island templates                  # agent is listed, its directory last
+island new myagent --from agent   # writes ~/.config/island/myagent/
+island build myagent
+island check myagent              # the route ok, every control blocked
+cd ~/src/some-project
+island run myagent
+```
 
 ### Watching sessions
 

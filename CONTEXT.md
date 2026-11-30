@@ -37,8 +37,10 @@ the island's `skills/` instead.
 _Avoid:_ dependency, plugin
 
 ### template
-A built-in starting point that `island new` copies and renders into a new
-island. It is not consulted again after that.
+A directory, built in or the user's own, that `island new` renders once
+into a new island. It is not consulted again after that. A **user template**
+lives in `$ISLAND_TEMPLATES` (default `~/.config/island-templates`) or is
+named by path with `--from`.
 _Avoid:_ profile, preset
 
 ### route
