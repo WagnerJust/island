@@ -28,6 +28,8 @@ repeating them.
 - It does one thing; unrelated cleanups go in their own PR.
 - Tests cover the new behavior and `just check` passes.
 - It follows the conventions and avoids the do-nots in `docs/agents.md`.
+- It respects the design decisions recorded in `docs/adr/`, or says which one
+  it changes and why.
 - The diff has no stray formatting churn in untouched lines.
 
 ## Review

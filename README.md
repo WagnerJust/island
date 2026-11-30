@@ -23,36 +23,35 @@ is the whole path on a fresh machine.
 This README is for a person starting out. The full reference (every
 `island.json` key, isolation details, logs, adding tools) is
 [`skill/SKILL.md`](skill/SKILL.md). It is also the skill an agent loads, so
-it stays complete. The reasons behind the design are in [`docs/adr/`](docs/adr/).
-`island help` lists every command.
+it stays complete. `island help` lists every command.
 
 ## Status
 
 Pre-1.0, with one maintainer. Commands and `island.json` keys have been
-removed before (ADR 0010) and may be again; a key island no longer reads is a
+removed before and may be again; a key island no longer reads is a
 load error, never silently ignored.
 
-What has been run against a real island, as of 2026-11-29. Everything else is
-unit-tested only.
+What has been run against a real island. Everything else is unit-tested
+only.
 
 | Isolation | Host | Run live | Not yet run live |
 |---|---|---|---|
-| `vm` | macOS, Apple silicon (Apple `container`) | `check` with every control blocked, shells, a PI session, the session audit (exit 3), read-only mounts, forwarder lifetime (ADR 0014) | a reboot, or `container system stop` and `start`, with forwarders left behind |
-| `vm` | Linux x86_64 (docker + krun) | `check`, guest RAM included (ADR 0015), leaving no forwarders; a PI task to a commit, before 2026-11-21 | a session with the 2026-11-21 changes (below) |
-| `container` | Linux x86_64 (docker) | `check`, before 2026-11-21 | a session with the 2026-11-21 changes |
-| `container` | macOS (Docker Desktop) | `check`; forwarder lifetime (ADR 0013) | a session with the 2026-11-21 changes |
-| `seatbelt` | macOS | `check`, before 2026-11-21 | a session with the 2026-11-21 changes |
-| any | Linux arm64 | nothing recorded | everything |
+| `vm` | macOS, Apple silicon (Apple `container`) | `check` with every control blocked, shells, a PI session, the session audit, read-only mounts, forwarder cleanup | forwarders left behind across a reboot, or `container system stop` and `start` |
+| `vm` | Linux x86_64 (docker + krun) | `check`, including the guest's RAM, leaving no forwarders; a PI task to a commit on an earlier release | a session on the current release |
+| `container` | Linux x86_64 (docker) | `check` on an earlier release | a session on the current release |
+| `container` | macOS (Docker Desktop) | `check`; forwarder cleanup | a session on the current release |
+| `seatbelt` | macOS | `check` on an earlier release | a session on the current release |
+| any | Linux arm64 | nothing yet | everything |
 
-The 2026-11-21 changes are read-only-by-default mounts, the environment
-allowlist (ADR 0007) and the session audit (ADR 0006): only `vm` on macOS has
-run a session with them.
+Read-only mounts by default, the environment allowlist and the session audit
+are the newest parts of the boundary: only `vm` on macOS has run a session
+with them.
 
 `export` and `import` have run once, between two Linux x86_64 docker hosts,
-with `check` passing after the import. Not yet run live anywhere: http routes
-(ADR 0008), a route's address changing under a running session (ADR 0009),
-`new --for` (ADR 0011), borrowers and `${cwd}` (ADR 0012), session records,
-`island audit` and `ps --json`, and `island add` outside a Mac.
+with `check` passing after the import. Not yet run live anywhere: http
+routes, a route's address changing under a running session, `new --for`,
+borrowers and `${cwd}`, session records, `island audit` and `ps --json`, and
+`island add` outside a Mac.
 
 ## How the boundary works
 
@@ -69,7 +68,7 @@ also joins the default bridge. It passes TCP through to the one upstream it was
 created for, so inside the island `https://search.example.net/mcp` works
 as-is and TLS still verifies. Nothing else connects. A forwarder runs only
 while a session or `check` of its island does: the last one to end removes
-it (ADR 0013, and ADR 0014 for Apple `container`). On docker it is made with
+it. On docker it is made with
 `--restart no`, so it never comes back by itself after a reboot; Apple
 `container` has no restart policy. Under docker, each
 session also runs behind a sidecar that logs every blocked attempt; every
@@ -100,8 +99,6 @@ weaker boundary nobody chose; `island doctor` shows what a machine can run.
 | `vm` | its own kernel per session | docker + krun | Apple `container` + a firewall inside each VM |
 | `seatbelt` | a native process under a Seatbelt profile, a localhost proxy as the only way out, no image | no | yes |
 
-ADR 0003 and 0004 have the reasons and what each backend had to prove.
-
 **Seeing it.** `island check` starts with the write scope: the working
 directory's mode and every writable mount. `run` and `shell` warn on stderr
 when the session's isolation is `container` or `seatbelt`, and say where that
@@ -118,7 +115,7 @@ direnv, just or an editor there. `check` proves it with a files section: from
 inside a session, in a scratch project, it plants a hook, a `core.fsmonitor`
 and a renamed git directory, and each must be blocked or flagged. The audit
 reports and doesn't undo, and it can't see what a host tool reaches only
-indirectly. ADR 0006 has the list and its gaps. The verdict is also kept in
+indirectly. The verdict is also kept in
 a file for scripts, which `island audit` prints: see *Watching sessions*.
 
 **What it does not stop.** The agent can still wreck the project it's mounted
@@ -245,7 +242,7 @@ weaker boundary by itself. So if `vm` says `no`, pick one:
 - **Make `vm` work.** On Linux a VM is docker's `krun` runtime: `crun` built
   with libkrun, on a machine with `/dev/kvm`. `doctor` says which part is
   missing. crun must be 1.27.1 or later for an island's `memory` to size
-  the guest (ADR 0015), and docker API 1.43 or later (`docker run
+  the guest, and docker API 1.43 or later (`docker run
   --annotation`). If `crun --version` shows `+LIBKRUN`, only the registration is: make
   a link named `krun` to it (`sudo ln -s "$(command -v crun)"
   /usr/local/bin/krun`; crun acts as krun when called by that name), add
@@ -364,7 +361,7 @@ container's limit under docker, the VM's RAM on a Mac. On Linux under `vm`
 (krun) it is the guest's RAM, and the container's limit on the host is that
 plus headroom for libkrun's VMM, max(512 MiB, memory/16): 8.5 GiB for
 `"8g"`. Without the headroom, a guest that filled its RAM with page cache
-had the whole VM killed by the host's OOM killer (ADR 0015). `check` proves
+had the whole VM killed by the host's OOM killer. `check` proves
 the guest got its RAM.
 
 ### Templates
@@ -553,7 +550,7 @@ directory, after opening each file to check it holds a binary for the
 architecture it's pinned for. `build` adds them to the image, the same way for
 docker, krun and Apple's `container`, so the same island gets them on every
 host. A skill lands in `/opt/skills`, where PI finds it. The full list of
-sources is in `skill/SKILL.md`; the design is ADR 0005.
+sources is in `skill/SKILL.md`.
 
 Anything `add` doesn't cover goes in the Dockerfile, and must be a Linux
 build: a macOS binary won't run inside.
@@ -564,7 +561,7 @@ Several definitions can run one built image, differing only in what their
 `island.json` and their own files say: the command, `env`, mounts, routes,
 and the PI config they mount. The island whose `Dockerfile` builds the image
 is its **owner**. An island with no `Dockerfile` whose `"image"` names that
-image is a **borrower** (ADR 0012). `island` finds the owner by looking
+image is a **borrower**. `island` finds the owner by looking
 under `$ISLAND_HOME` for an island with a `Dockerfile` and the same image
 name. An image nothing here builds (one you built or pulled yourself) has no
 owner, and is used as it is.
@@ -727,7 +724,7 @@ The distribution doesn't matter: the images are Linux either way.
 
 **Building for a machine that differs: `--for`.** The machine that can't
 build is usually the one nobody else matches. So describe it, and render the
-island for it on a machine that can build (ADR 0011):
+island for it on a machine that can build:
 
 ```sh
 island machine > bench.json            # on the target: os, arch, uid, gid, user, home, root
@@ -803,7 +800,7 @@ island check pi
 A plain route passes bytes through, so a session that calls an authenticated
 API has to hold the key. An **http route** instead has its forwarder terminate
 TLS, set one header to a secret read on the host, and make its own verified TLS
-connection to the upstream (ADR 0008):
+connection to the upstream:
 
 ```json
 {"host": "api.anthropic.com", "port": 443, "type": "http",
@@ -858,7 +855,7 @@ cache directory (`~/Library/Caches/island/downloads` on macOS,
 ## When a route's address changes
 
 A route's upstream is resolved on the host, at `up` and again every 30
-seconds while a session runs (ADR 0009). When a route's address has been
+seconds while a session runs. When a route's address has been
 missing from two lookups in a row, the session's terminal says so, naming
 the route and the old and new address (when stderr is a terminal or a file;
 a piped stderr doesn't get it), and the same line goes to
@@ -887,7 +884,7 @@ the next session or `check` of the island ends.
 - **`"hosts" (per-machine overrides) is no longer read`.** The definition
   was written when `island.json` could carry per-machine blocks. Move what
   the block set for this machine (mounts, routes, env, isolation, memory,
-  cpus) into the definition itself and delete the block (ADR 0010).
+  cpus) into the definition itself and delete the block.
 - **`check` says `warn  disk for …`.** Under 10 GiB free where images live
   (1 GiB if only the state dir is there). A VM build on the Mac removes the
   island's older `island-vm-base/` tags itself; `container image ls` and
