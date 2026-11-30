@@ -1,0 +1,18 @@
+{
+  "description": "The PI coding agent, with its own agent dir and nothing from the host's ~/.pi/agent. Reaches one model endpoint, which you name in the route's upstream: see SETUP.md.",
+  "command": ["pi"],
+  "env": {
+    "PI_OFFLINE": "1",
+    "PI_CODING_AGENT_DIR": "{{.Dir}}/agent"
+  },
+  "passEnv": ["TERM", "COLORTERM"],
+  "routes": [
+    {"host": "model", "port": 80, "upstream": "model.example:8080"}
+  ],
+  "mounts": [
+    {"src": "agent", "dst": "{{.Dir}}/agent", "rw": true},
+    {"src": "extensions", "dst": "{{.Dir}}/extensions"}
+  ],
+  "memory": "4g",
+  "cpus": "2"
+}

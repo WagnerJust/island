@@ -1,0 +1,12 @@
+{
+  "description": "Firmware toolchain, no agent: moria (identify, extract), mithril (secrets, SBOM, CVE scan), mitmrouter (source). Runs a shell. Reaches GitHub only, for mithril --fetch-db.",
+  "command": ["bash"],
+  "passEnv": ["TERM", "COLORTERM"],
+  "routes": [
+    {"host": "github.com", "port": 443},
+    {"host": "release-assets.githubusercontent.com", "port": 443}
+  ],
+  "mounts": [],
+  "memory": "4g",
+  "cpus": "4"
+}

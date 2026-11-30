@@ -1,0 +1,61 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: test
+        run: |
+          go generate ./internal/httpfwd
+          go vet ./...
+          go test ./...
+
+      # One runner builds every target: island uses no cgo, and on darwin
+      # the standard library's user and DNS lookups call libSystem without
+      # it. Each binary embeds the forwarder for linux on its own GOARCH
+      # (internal/httpfwd/embed.go), so fwdbin is emptied and regenerated
+      # per target to ship only that one.
+      - name: build
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p dist
+          for target in darwin/arm64 linux/amd64 linux/arm64; do
+            os="${target%/*}" arch="${target#*/}"
+            rm -f internal/httpfwd/fwdbin/httpfwd-*
+            GOARCH="$arch" go generate ./internal/httpfwd
+            stage="$(mktemp -d)"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X github.com/WagnerJust/island/internal/buildinfo.version=$version" \
+              -o "$stage/island" ./cmd/island
+            cp LICENSE README.md "$stage/"
+            tar -czf "dist/island_${version}_${os}_${arch}.tar.gz" -C "$stage" island LICENSE README.md
+          done
+          (cd dist && sha256sum island_*.tar.gz > checksums.txt)
+          ls -l dist
+          cat dist/checksums.txt
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          pre=()
+          case "$TAG" in *-*) pre=(--prerelease) ;; esac
+          gh release create "$TAG" dist/* --verify-tag --title "$TAG" --generate-notes "${pre[@]}"

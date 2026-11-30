@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/WagnerJust/island/security/advisories/new
+    about: A way out of an island, or `island check` passing when the boundary doesn't hold. Report it privately here, not in a public issue. SECURITY.md has the threat model.

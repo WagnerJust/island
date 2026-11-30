@@ -1,0 +1,7 @@
+{
+  "defaultProvider": "endpoint",
+  "defaultModel": "your-model-id",
+  "skills": ["/opt/skills", "/opt/src"],
+  "extensions": ["{{.Dir}}/extensions"],
+  "enableInstallTelemetry": false
+}

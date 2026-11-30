@@ -1,0 +1,12 @@
+{
+  "providers": {
+    "endpoint": {
+      "baseUrl": "http://model/v1",
+      "api": "openai-completions",
+      "apiKey": "none",
+      "models": [
+        {"id": "your-model-id", "contextWindow": 32768, "maxTokens": 8192}
+      ]
+    }
+  }
+}

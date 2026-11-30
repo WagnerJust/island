@@ -1,0 +1,9 @@
+{
+  "description": "Debian with git, python and ripgrep. Runs a shell, and reaches nothing until you add a route.",
+  "command": ["bash"],
+  "passEnv": ["TERM", "COLORTERM"],
+  "routes": [],
+  "mounts": [],
+  "memory": "4g",
+  "cpus": "2"
+}

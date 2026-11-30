@@ -1,0 +1,7 @@
+.local/
+
+# built binary
+/island
+
+# http route forwarder, built by go generate and embedded
+/internal/httpfwd/fwdbin/httpfwd-*

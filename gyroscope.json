@@ -1,0 +1,18 @@
+{
+  "spokes": {
+    "context": true,
+    "agents": true,
+    "adr": true,
+    "personas": "skipped",
+    "local": true,
+    "contributing": true,
+    "state": false,
+    "prTemplate": true,
+    "commitConvention": true
+  },
+  "enforce": {
+    "claude": true,
+    "pi": false,
+    "aiAttribution": false
+  }
+}

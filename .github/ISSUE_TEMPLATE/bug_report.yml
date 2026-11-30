@@ -1,0 +1,67 @@
+name: Bug report
+description: island does something it shouldn't, or doesn't do something it says it does.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A session getting out of its boundary, or `island check` passing when the boundary doesn't hold, is a vulnerability: report it privately through the Security tab instead (SECURITY.md).
+
+        Take anything private out of what you paste: host names, paths, tokens.
+  - type: textarea
+    id: version
+    attributes:
+      label: island version
+      description: The output of `island version`. Its `source` line names the exact build.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: island doctor
+      description: The output of `island doctor` on the machine where it happened.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS and architecture
+      placeholder: macOS 15.5 arm64 / Ubuntu 24.04 x86_64
+    validations:
+      required: true
+  - type: input
+    id: isolation
+    attributes:
+      label: Isolation and engine, with versions
+      description: "`island resolve NAME` gives the isolation and engine. Then the engine's own version: `docker version`, `container --version`, and for krun `crun --version`."
+      placeholder: vm, docker + krun (docker 29.1, crun 1.27.1 +LIBKRUN)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran, from a fresh island if you can (`island new NAME --from base`). Include the `island.json` if it matters.
+      placeholder: |
+        1. island install base --as repro
+        2. cd ~/src/some-project && island run repro
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What you expected island to do.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: What it did instead, with the full output (`island check NAME` and `island logs NAME 10m` often help).
+      render: text
+    validations:
+      required: true

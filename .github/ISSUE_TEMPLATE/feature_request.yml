@@ -1,0 +1,32 @@
+name: Feature request
+description: Something island should do that it doesn't.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        island's point is a small, provable boundary. A change that widens what a session can reach or write needs to say how `island check` would prove the new boundary.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and where island gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like
+      description: The command, `island.json` key or behaviour you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: boundary
+    attributes:
+      label: Effect on the boundary
+      description: Does this change what a session can write, read, reach or see? If so, how would `island check` prove it?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: What you do today instead, or other ways you considered.

@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # `just check` runs gofmt -w, which rewrites rather than fails.
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l cmd internal *.go)
+          if [ -n "$unformatted" ]; then
+            echo "not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+      # The http route forwarder (linux, this runner's GOARCH) is embedded
+      # and gitignored, so it has to be built first.
+      - name: forwarder
+        run: go generate ./internal/httpfwd
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test ./...

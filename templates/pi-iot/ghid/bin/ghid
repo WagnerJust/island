@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# ghid — ask Ghidra small, bounded questions about one binary, headless.
+#
+#   ghid import FILE [-l LANG] [-b BASE] [-e ADDR,..] analyze FILE into the project (once; slow)
+#   ghid info FILE                                    format, language, base, entries, memory map
+#   ghid funcs FILE [REGEX]                           functions: address  size  name
+#   ghid strings FILE [REGEX]                         defined strings: address  text
+#   ghid imports FILE [REGEX]                         external symbols: library::name
+#   ghid exports FILE [REGEX]                         entry points: address  name
+#   ghid decompile FILE FUNC                          C for one function (name or 0xADDR)
+#   ghid disasm FILE FUNC|ADDR                        instructions of a function, or from an address
+#   ghid calls FILE FUNC                              its signature, callers and callees
+#   ghid xrefs FILE FUNC|ADDR                         what references it: from  type  function
+#   ghid langs [REGEX]                                language IDs, for -l on a raw blob
+#   ghid ls                                           what the project holds
+#
+# Every query but import takes -n N: the most lines to print (default 200;
+# decompile prints 2N). Patterns are case-insensitive Java regexes.
+#
+# FILE is the binary as you gave it to import; the program inside the project
+# is named after its basename. A query on a file that was never imported
+# imports it first with Ghidra's default loader (ELF, PE, Mach-O, ...).
+# A raw firmware blob has no header: import it with -l (e.g.
+# ARM:LE:32:v7, MIPS:BE:32:default, Xtensa:LE:32:default) and -b (its load
+# address), or Ghidra can't know what it is. Give it -e with known entry
+# points (a reset vector, _start) too: without one, raw x86 bytes analyze to
+# zero functions. -c picks a compiler spec when the default is wrong.
+#
+# The project lives in $GHID_DIR (default ./scratch/ghidra; in a git repo,
+# ignore scratch/). Logs: $GHID_DIR/import.log and query.log.
+set -euo pipefail
+
+KIT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+GHIDRA="${GHIDRA_INSTALL_DIR:-/opt/ghidra}"
+DIR="${GHID_DIR:-$PWD/scratch/ghidra}"
+PROJ=ghid
+LIMIT=200
+export GHIDRA_HEADLESS_MAXMEM="${GHIDRA_HEADLESS_MAXMEM:-4G}"
+
+die() { echo "ghid: $*" >&2; exit 1; }
+usage() { sed -n '2,/^set -euo/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+# Ghidra refuses a project path with a component starting with "." (its
+# ProjectLocator), and a working directory can well be under one (~/.local,
+# ~/.cache). So Ghidra gets a dot-free link to $DIR, and the project still
+# lives in $DIR, next to the work it belongs to.
+ghidra_dir() {
+    mkdir -p "$DIR"
+    case "/$DIR/" in
+        */.*)
+            local link; link="/tmp/ghid-$(printf '%s' "$DIR" | sha256sum | cut -c1-12)"
+            [ "$(readlink "$link" 2>/dev/null)" = "$DIR" ] || ln -sfn "$DIR" "$link"
+            echo "$link" ;;
+        *) echo "$DIR" ;;
+    esac
+}
+
+headless() { "$GHIDRA/support/analyzeHeadless" "$(ghidra_dir)" "$PROJ" "$@"; }
+
+name_of() { basename "$1"; }
+marker() { echo "$DIR/imported/$(name_of "$1")"; }
+
+do_import() {
+    local file="$1"; shift
+    local lang="" base="" cspec="" entries="" opt
+    OPTIND=1
+    while getopts "l:b:c:e:" opt; do
+        case "$opt" in l) lang="$OPTARG" ;; b) base="$OPTARG" ;; c) cspec="$OPTARG" ;; e) entries="$OPTARG" ;; *) exit 2 ;; esac
+    done
+    [ -f "$file" ] || die "no file $file"
+    mkdir -p "$DIR/imported"
+    local args=(-import "$file" -overwrite -max-cpu "$(nproc)" -analysisTimeoutPerFile 3600 -log "$DIR/import.log")
+    [ -z "$lang" ] || args+=(-processor "$lang")
+    [ -z "$cspec" ] || args+=(-cspec "$cspec")
+    if [ -n "$base" ]; then
+        [ -n "$lang" ] || die "-b needs -l: a raw blob needs its language too"
+        args+=(-loader BinaryLoader -loader-baseAddr "$base")
+    fi
+    if [ -n "$entries" ]; then
+        args+=(-scriptPath "$KIT/scripts" -preScript GhidEntry.java)
+    fi
+    echo "ghid: importing and analyzing $(name_of "$file") (this takes a while)..." >&2
+    if ! GHID_ARGS="${entries//,/$'\x1f'}" headless "${args[@]}" > "$DIR/import.out" 2>&1; then
+        tail -n 25 "$DIR/import.out" >&2; die "import failed (full log: $DIR/import.log)"
+    fi
+    if grep -q "ERROR REPORT: Import failed\|No load spec found\|Import failed for file" "$DIR/import.out"; then
+        grep -m5 -i "error\|failed\|load spec" "$DIR/import.out" >&2
+        die "import failed; a raw blob needs -l LANG and -b BASE (ghid langs to list languages)"
+    fi
+    printf '%s\n' "$(readlink -f "$file")" "lang=${lang:-auto} base=${base:-auto} entries=${entries:--}" > "$(marker "$file")"
+    query info "$file"
+}
+
+query() {
+    local cmd="$1" file="$2"; shift 2
+    [ -f "$(marker "$file")" ] || do_import "$file" >/dev/null
+    local out; out="$(mktemp "${TMPDIR:-/tmp}/ghid.XXXXXX")"
+    local IFS=$'\x1f'
+    GHID_ARGS="$cmd${*:+$IFS$*}" GHID_OUT="$out" GHID_LIMIT="$LIMIT" \
+        headless -process "$(name_of "$file")" -noanalysis -readOnly \
+        -scriptPath "$KIT/scripts" -postScript GhidQuery.java -log "$DIR/query.log" \
+        > "$DIR/query.out" 2>&1 || true
+    unset IFS
+    if [ ! -s "$out" ]; then
+        rm -f "$out"
+        grep -m8 -iE "error|exception|not found|could not" "$DIR/query.out" >&2 || tail -n 15 "$DIR/query.out" >&2
+        die "query failed (full output: $DIR/query.out)"
+    fi
+    cat "$out"
+    if head -n1 "$out" | grep -q '^ghid: '; then rm -f "$out"; exit 1; fi
+    rm -f "$out"
+}
+
+# -n N anywhere after the subcommand.
+args=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -n) [ $# -ge 2 ] || die "-n needs a number"; LIMIT="$2"; shift 2 ;;
+        -h|--help) usage ;;
+        *) args+=("$1"); shift ;;
+    esac
+done
+set -- "${args[@]+"${args[@]}"}"
+[ $# -ge 1 ] || usage 2
+cmd="$1"; shift
+[ -x "$GHIDRA/support/analyzeHeadless" ] || die "no Ghidra at $GHIDRA"
+
+case "$cmd" in
+    import)
+        [ $# -ge 1 ] || die "import FILE [-l LANG] [-b BASE] [-e ADDR,..] [-c CSPEC]"
+        f="$1"; shift; do_import "$f" "$@" ;;
+    info)
+        [ $# -eq 1 ] || die "info FILE"; query info "$1" ;;
+    funcs|strings|imports|exports)
+        [ $# -ge 1 ] && [ $# -le 2 ] || die "$cmd FILE [REGEX]"; query "$cmd" "$1" "${2:-}" ;;
+    decompile|disasm|calls|xrefs)
+        [ $# -eq 2 ] || die "$cmd FILE FUNC|ADDR"; query "$cmd" "$1" "$2" ;;
+    langs)
+        grep -ho 'id="[^"]*"' "$GHIDRA"/Ghidra/Processors/*/data/languages/*.ldefs \
+            | sed 's/id="\(.*\)"/\1/' | sort -u | grep -iE "${1:-.}" | head -n "$LIMIT" ;;
+    ls)
+        if [ -d "$DIR/imported" ]; then
+            for m in "$DIR"/imported/*; do [ -e "$m" ] && printf '%s  %s  (%s)\n' "$(basename "$m")" "$(sed -n 1p "$m")" "$(sed -n 2p "$m")"; done
+        else echo "(nothing imported in $DIR)"; fi ;;
+    *) usage 2 ;;
+esac
