@@ -1,6 +1,13 @@
 ---
 name: island
-description: Create, edit, build and run islands — containers that can write only to the project they're started in and reach only the hosts they name — with the `island` CLI. Use when the user wants to sandbox, isolate or contain an agent (PI, a local model, a script), make a new island or template, give an island access to another MCP server, extension, tool or host, or check that an island's network boundary holds. An island is this tool's sandbox: "sandbox this agent" means put it in one.
+description: >-
+  Create, edit, build and run islands — containers that can write only to the
+  project they're started in and reach only the hosts they name — with the
+  `island` CLI. Use when the user wants to sandbox, isolate or contain an
+  agent (PI, a local model, a script), make a new island or template, give an
+  island access to another MCP server, extension, tool or host, or check that
+  an island's network boundary holds. An island is this tool's sandbox:
+  "sandbox this agent" means put it in one.
 ---
 
 # island
