@@ -3,6 +3,7 @@ package island
 import (
 	"fmt"
 	"io"
+	"os"
 	"runtime"
 	"sort"
 	"strings"
@@ -135,7 +136,7 @@ func (s *Island) holdingForwarders(id string, probe func() error) error {
 	s.StartRefresher(id)
 	err = probe()
 	if why := claim.End(); why != "" && len(s.Routes) > 0 {
-		fmt.Printf("  forwarders %s\n", why)
+		fmt.Fprintf(os.Stderr, "  forwarders %s\n", why)
 	}
 	return err
 }

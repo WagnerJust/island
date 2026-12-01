@@ -44,7 +44,7 @@ func pruneBases(s *island.Island, keep ...string) {
 			fmt.Fprintf(os.Stderr, "island: warning: removing old base %s: %v\n", r, err)
 			continue
 		}
-		fmt.Printf("island: removed %s, an old base no image uses\n", r)
+		fmt.Fprintf(os.Stderr, "island: removed %s, an old base no image uses\n", r)
 	}
 }
 

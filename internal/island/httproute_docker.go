@@ -188,7 +188,7 @@ func (s *Island) upHTTPForwarders(nw string, sessions []string, want map[string]
 		if _, err := docker("network", "connect", "bridge", f.Name); err != nil {
 			return err
 		}
-		fmt.Printf("  route  %s:%d -> %s (http: TLS terminated, sets %s)\n", f.Route.Host, f.Route.Port, f.Up, f.Route.Inject.Header)
+		fmt.Fprintf(os.Stderr, "  route  %s:%d -> %s (http: TLS terminated, sets %s)\n", f.Route.Host, f.Route.Port, f.Up, f.Route.Inject.Header)
 	}
 	return nil
 }

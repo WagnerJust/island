@@ -102,7 +102,10 @@ weaker boundary nobody chose; `island doctor` shows what a machine can run.
 **Seeing it.** `island check` starts with the write scope: the working
 directory's mode and every writable mount. `run` and `shell` warn on stderr
 when the session's isolation is `container` or `seatbelt`, and say where that
-came from; a `vm` session prints nothing.
+came from; a `vm` session prints nothing. Whatever island itself says around
+a session, that warning and the `route` lines included, is on stderr: a
+session's stdout is its command's alone, so `island run NAME -- … > out`
+captures only what the command wrote.
 
 **After the session.** `run` and `shell` snapshot what the session can write
 before it starts and compare when it ends. Anything new or changed in a place

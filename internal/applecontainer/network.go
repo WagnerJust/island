@@ -137,7 +137,7 @@ func up(s *island.Island, idle bool, why string) error {
 				if err != nil || n <= maxForwarderLog {
 					continue
 				}
-				fmt.Printf("  rotating forwarder %s: its log is %d bytes (bound %d); archived to the state dir\n", name, n, maxForwarderLog)
+				fmt.Fprintf(os.Stderr, "  rotating forwarder %s: its log is %d bytes (bound %d); archived to the state dir\n", name, n, maxForwarderLog)
 			}
 		}
 		removeForwarder(s, name)
@@ -155,7 +155,7 @@ func up(s *island.Island, idle bool, why string) error {
 			return err
 		}
 		for _, p := range f.ports() {
-			fmt.Printf("  route  %s:%d -> %s\n", f.Host, p, f.Up[p])
+			fmt.Fprintf(os.Stderr, "  route  %s:%d -> %s\n", f.Host, p, f.Up[p])
 		}
 	}
 
@@ -166,7 +166,7 @@ func up(s *island.Island, idle bool, why string) error {
 	for _, c := range existing {
 		if !want[c.Configuration.ID] {
 			removeForwarder(s, c.Configuration.ID)
-			fmt.Printf("  removed stale forwarder %s\n", c.Configuration.ID)
+			fmt.Fprintf(os.Stderr, "  removed stale forwarder %s\n", c.Configuration.ID)
 		}
 	}
 	return nil

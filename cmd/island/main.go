@@ -243,7 +243,7 @@ func run(args []string) error {
 			return err
 		}
 		if note := borrowersNote(s); note != "" {
-			fmt.Println(note)
+			fmt.Fprintln(os.Stderr, note)
 		}
 		return nil
 	case "check":

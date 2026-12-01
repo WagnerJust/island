@@ -95,7 +95,7 @@ func build(s *island.Island, extra []string) error {
 	if err := os.WriteFile(filepath.Join(ctx, "session.bpf"), filter, 0o644); err != nil {
 		return err
 	}
-	fmt.Printf("island: deriving %s from %s (%s): firewall and privilege drop\n", Image(s), s.Image, ref)
+	fmt.Fprintf(os.Stderr, "island: deriving %s from %s (%s): firewall and privilege drop\n", Image(s), s.Image, ref)
 	// The derived image states the base's labels again rather than trust
 	// container's builder to inherit them.
 	if err := cliStream(append(append([]string{"build", "-t", Image(s)}, labels...), ctx)...); err != nil {
@@ -141,7 +141,7 @@ func borrowBase(s *island.Island, extra []string, have func(ref string) bool) er
 	if err != nil {
 		return err
 	}
-	fmt.Println("island: " + msg)
+	fmt.Fprintln(os.Stderr, "island: "+msg)
 	return nil
 }
 

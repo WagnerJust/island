@@ -248,7 +248,7 @@ func PrepareBuild(dir, arch string) (string, func(), error) {
 		}
 		src := filepath.Join(dir, filepath.FromSlash(f.Path))
 		if f.URL != "" {
-			fmt.Printf("island: %s: %s\n", tool.Name, f.URL)
+			fmt.Fprintf(os.Stderr, "island: %s: %s\n", tool.Name, f.URL)
 			if src, _, err = Fetch(f.URL, f.SHA256); err != nil {
 				return fail(err)
 			}
@@ -301,18 +301,18 @@ func PrepareBuild(dir, arch string) (string, func(), error) {
 	add.WriteString("\n# Added by island build from tools.json and skills/; not in the Dockerfile on disk.\n")
 	if len(bins) > 0 {
 		sort.Strings(bins)
-		fmt.Printf("island: adding %s to /usr/local/bin\n", strings.Join(bins, ", "))
+		fmt.Fprintf(os.Stderr, "island: adding %s to /usr/local/bin\n", strings.Join(bins, ", "))
 		add.WriteString("COPY " + stageDir + "/bin/ /usr/local/bin/\n")
 	}
 	if len(pkgs) > 0 {
-		fmt.Printf("island: adding %s to /opt/src\n", strings.Join(pkgs, ", "))
+		fmt.Fprintf(os.Stderr, "island: adding %s to /opt/src\n", strings.Join(pkgs, ", "))
 		add.WriteString("COPY " + stageDir + "/src/ /opt/src/\n")
 	}
 	if len(paths) > 0 {
 		add.WriteString(`ENV PATH="` + strings.Join(paths, ":") + `:${PATH}"` + "\n")
 	}
 	if len(skills) > 0 {
-		fmt.Printf("island: adding skills %s to /opt/skills\n", strings.Join(skills, ", "))
+		fmt.Fprintf(os.Stderr, "island: adding skills %s to /opt/skills\n", strings.Join(skills, ", "))
 		add.WriteString("COPY " + skillsDir + "/ /opt/skills/\n")
 	}
 	out := filepath.Join(stage, "Dockerfile")

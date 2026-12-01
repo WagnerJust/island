@@ -65,7 +65,7 @@ func (s *Island) Build(extra []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Println("island: " + msg)
+		fmt.Fprintln(os.Stderr, "island: "+msg)
 		return nil
 	}
 	extra, arch, err := s.BuildArgs(extra)
@@ -178,7 +178,7 @@ func (s *Island) Up() error {
 		if _, err := docker("network", "connect", "bridge", name); err != nil {
 			return err
 		}
-		fmt.Printf("  route  %s:%d -> %s\n", r.Host, r.Port, up)
+		fmt.Fprintf(os.Stderr, "  route  %s:%d -> %s\n", r.Host, r.Port, up)
 	}
 	if err := s.upHTTPForwarders(nw, sessions, want); err != nil {
 		return err
@@ -191,7 +191,7 @@ func (s *Island) Up() error {
 	for _, name := range existing {
 		if !want[name] && !s.refreshing {
 			s.removeForwarder(name, Route{})
-			fmt.Printf("  removed stale forwarder %s\n", name)
+			fmt.Fprintf(os.Stderr, "  removed stale forwarder %s\n", name)
 		}
 	}
 	return nil

@@ -294,6 +294,11 @@ someone else before building it.
 - `run` and `shell` print one warning line on stderr when the session's
   isolation is `container` or `seatbelt`, naming what chose it (a flag,
   `island.json`, the built-in default); nothing for `vm`.
+- A session's stdout is its command's output and nothing else: island's own
+  lines (that warning, the `route` lines `up` prints as it makes forwarders,
+  the audit) go to stderr, so `island run NAME -- … > out` holds only what the
+  command wrote. The same goes for `up`, `down` and `build`; reports (`check`'s
+  table, `list`, `ps`, `logs`, `audit`, `args`) stay on stdout.
 
 ## http routes
 

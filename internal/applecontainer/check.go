@@ -209,7 +209,7 @@ func check(s *island.Island) error {
 	}
 	defer func() {
 		if why := c.end(); why != "" && len(s.Routes) > 0 {
-			fmt.Printf("  forwarders %s\n", why)
+			fmt.Fprintf(os.Stderr, "  forwarders %s\n", why)
 		}
 	}()
 	s.StartRefresher(name)

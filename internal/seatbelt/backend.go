@@ -58,9 +58,9 @@ func (backend) Build(s *island.Island, extra []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("  seatbelt: no image; %s runs as %s on the host\n", s.Command[0], l.command[0])
+	fmt.Fprintf(os.Stderr, "  seatbelt: no image; %s runs as %s on the host\n", s.Command[0], l.command[0])
 	if t, err := island.LoadTools(s.Dir); err == nil && (len(t.Tools) > 0 || len(island.Skills(s.Dir)) > 0) {
-		fmt.Println("  seatbelt: tools.json and skills/ go into images, so a seatbelt session doesn't get them; it uses the Mac's own programs")
+		fmt.Fprintln(os.Stderr, "  seatbelt: tools.json and skills/ go into images, so a seatbelt session doesn't get them; it uses the Mac's own programs")
 	}
 	return nil
 }
@@ -84,13 +84,13 @@ func buildCwd(s *island.Island) (string, error) {
 // Up has nothing to create: each session starts its own proxy and stops it
 // when it ends, so sessions never share network state.
 func (backend) Up(s *island.Island) error {
-	fmt.Println("  seatbelt: nothing to bring up; each session starts its own proxy")
+	fmt.Fprintln(os.Stderr, "  seatbelt: nothing to bring up; each session starts its own proxy")
 	return nil
 }
 
 // Down has nothing to remove, for the same reason.
 func (backend) Down(s *island.Island) error {
-	fmt.Println("  seatbelt: nothing to take down; proxies end with their sessions")
+	fmt.Fprintln(os.Stderr, "  seatbelt: nothing to take down; proxies end with their sessions")
 	return nil
 }
 
