@@ -66,7 +66,7 @@ Built in (the user's own are under *Your own templates*, below):
 | template | what it is | edit after `new` |
 |---|---|---|
 | `base` | Debian, git, python, ripgrep, fd; a shell; no routes | nothing; add routes and mounts as needed |
-| `pi` | PI (npm `@earendil-works/pi-coding-agent`, pinned), agent dir `agent/` in the island directory (`PI_CODING_AGENT_DIR`, mounted rw), nothing from the host's `~/.pi/agent`; `extensions/` mounted read-only and listed in `agent/settings.json`, with two extensions for unattended runs that act only where the working directory has a `PROGRESS.md` (a stale-ledger reminder and a tool-call timer, see `agent/README.md`); one route, to a placeholder model endpoint | the endpoint (below) |
+| `pi` | PI (npm `@earendil-works/pi-coding-agent`, pinned), agent dir `agent/` in the island directory (`PI_CODING_AGENT_DIR`, mounted rw), nothing from the host's `~/.pi/agent`; `extensions/` mounted read-only and listed in `agent/settings.json`, empty: island ships no PI extensions, put your own there (see `extensions/README.md`); one route, to a placeholder model endpoint | the endpoint (below) |
 | `iot` | firmware toolchain, no agent: moria, mithril (CVE mirror fetched at build), mitmrouter source, `file`, `xxd`; a shell; routes to `github.com` and `release-assets.githubusercontent.com` for `mithril --fetch-db` | nothing |
 | `pi-iot` | `pi` + `iot`'s toolchain + Ghidra 12.2 headless (JDK 25) at `/opt/ghidra`, `ghid` on PATH, jadx 1.5.7 CLI at `/opt/jadx` (`jadx` on PATH), a `ghidra` skill in `skills/`; no GitHub route, `MITHRIL_NO_FETCH=1` | the endpoint (below) |
 

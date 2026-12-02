@@ -24,8 +24,5 @@ session plant code that later runs outside any island.
 - Extensions: mount the extension's directory read-only and list it under
   `"extensions"` in `settings.json`. A file put in `extensions/` here works
   too, but a session can change it. `../extensions/` is mounted that way and
-  listed; it holds two for unattended runs, both idle in a directory without
-  a `PROGRESS.md`: `progress-nudge.ts` reminds the model at the end of a
-  request when `PROGRESS.md` is 10 minutes stale, and `tool-timer.ts` logs
-  each tool call's duration (never its content) to `.tool-timer.log`. Each
-  file's header says why.
+  listed, and starts empty: island ships no extensions. Put yours there; its
+  `README.md` says why it sits outside this directory.
