@@ -5,3 +5,6 @@
 
 # http route forwarder, built by go generate and embedded
 /internal/httpfwd/fwdbin/httpfwd-*
+
+# local code-index caches
+.codegraph*
