@@ -200,6 +200,13 @@ someone else before building it.
 }
 ```
 
+- `command` is required: what `island run` starts. Arguments after the name
+  are appended to it, never in place of it: with `"command": ["pi"]`,
+  `island run NAME -- --model m 'go'` runs `pi --model m 'go'`, and
+  `island run NAME -- pi …` would run `pi pi …`. Put them after `--`: before
+  it, a word starting with `--` is read as island's own flag and refused.
+  `island args NAME -- …` prints the full command line without running it.
+  `island shell` runs `shell` instead.
 - `image` defaults to `island-<name>`, or for an island with a
   `target.json` (`new --for`) `island-<name>-<arch>-<uid>-<gid>-<hash>`.
   `shell` defaults to `["bash"]`. An island with no `Dockerfile` whose

@@ -354,6 +354,9 @@ first:
 }
 ```
 
+`command` is what `island run` starts. Arguments after `--` are appended to
+it, not used instead of it: with `"command": ["pi"]`,
+`island run mybox -- --model m` runs `pi --model m`.
 A route uses the same host name the client inside will use. A mount is
 read-only unless it says `"rw": true`, so give that only to what the agent
 must write. Unknown keys are an error. After changing routes, run

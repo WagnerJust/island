@@ -65,7 +65,8 @@ Usage:
   island tools <name> [rm <tool>]          list what add added, or remove one
   island up <name>                         create the network and route forwarders
   island check <name>                      prove routes connect and nothing else does
-  island run <name> [-- args...]           run the island command in the current directory
+  island run <name> [-- args...]           run the island's command, args appended, in the
+                                           current directory
   island shell <name>                      run a shell instead
   island args <name> [-- args...]          print the docker run command without running it
   island down <name>                       remove the forwarders and the network
